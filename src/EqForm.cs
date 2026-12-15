@@ -450,7 +450,7 @@ namespace SoundSwitcher
             else if (app.EqError != null)
                 SetNotice(app.EqError, Theme.Error, null, null);
             else if (tab != null && !EqApo.EnabledFor(tab.DeviceId))
-                SetNotice("이 장치에는 Equalizer APO가 연결되어 있지 않습니다. 장치 선택 창에서 체크한 뒤 재부팅하세요.", Theme.Error, "장치 선택 열기",
+                SetNotice("이 장치에는 Equalizer APO가 연결되어 있지 않습니다. 장치 선택 창에서 체크하세요. 바로 적용되지 않으면 재부팅하세요.", Theme.Error, "장치 선택 열기",
                     delegate { EqApo.OpenConfigurator(); });
             else SetNotice("", Theme.SubText, null, null);
         }

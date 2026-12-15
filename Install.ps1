@@ -34,10 +34,10 @@ function Install-EqualizerApo {
         Show-Dlg 'Equalizer APO 설치 창을 엽니다' (
             "1. 관리자 권한 확인에서 '예'를 누릅니다.`n" +
             "2. 설치 마지막에 나오는 장치 선택 창(Device Selector)에서 EQ를 쓸 출력 장치를 체크합니다.`n" +
-            "3. 재부팅하면 EQ가 동작합니다.") 'eq' @('계속') | Out-Null
+            "3. 설치가 끝나면 바로 적용됩니다. 소리가 바뀌지 않으면 재부팅하세요.") 'eq' @('계속') | Out-Null
         Start-Process -FilePath $exe -Wait
         Remove-Item $exe -ErrorAction SilentlyContinue
-        if ([SoundSwitcher.EqApo]::Installed) { return "`n`n이퀄라이저: 재부팅한 뒤 트레이 메뉴의 '이퀄라이저 설정'에서 쓸 수 있습니다." }
+        if ([SoundSwitcher.EqApo]::Installed) { return "`n`n이퀄라이저: 트레이 메뉴의 '이퀄라이저 설정'에서 쓸 수 있습니다." }
         return "`n`n이퀄라이저: Equalizer APO 설치가 끝나지 않았습니다. 나중에 설치하면 EQ 메뉴가 나타납니다."
     }
     catch {
@@ -100,7 +100,7 @@ try {
         }
         else {
             $ask = Show-Dlg '이퀄라이저(EQ)도 쓰시겠어요?' (
-                "EQ를 쓰려면 무료 프로그램 Equalizer APO를 함께 설치해야 합니다.`n관리자 권한 확인과 재부팅이 한 번 필요합니다.`n`n" +
+                "EQ를 쓰려면 무료 프로그램 Equalizer APO를 함께 설치해야 합니다.`n관리자 권한 확인이 한 번 필요합니다.`n`n" +
                 "'EQ 없이'를 누르면 EQ 없이 설치됩니다. 나중에 Equalizer APO를 설치하면 EQ 메뉴가 자동으로 나타납니다.") 'eq' @('함께 설치', 'EQ 없이') 0 1
             if ($ask -eq 0) { $eqNote = Install-EqualizerApo }
         }

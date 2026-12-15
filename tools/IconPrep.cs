@@ -28,7 +28,7 @@ public static class IconPrep
         if (!Sheet(design, assets, "devicons_raw.png", new[] { "headphones", "speaker", "soundbar", "cycle" })) return 1;
         if (!Sheet(design, assets, "uiicons_raw.png", new[] { "up", "down", "trash", "check" })) return 1;
         // Single icons: crop the whole image (no column split).
-        foreach (string single in new[] { "mute", "clear", "eq" })
+        foreach (string single in new[] { "mute", "clear", "eq", "keyboard" })
             using (Bitmap raw = new Bitmap(Path.Combine(design, single + "_raw.png")))
             using (Bitmap a = KeyBlack(raw, Color.White))
             using (Bitmap sq = CropSquare(a, new Rectangle(0, 0, a.Width, a.Height), 0.06))

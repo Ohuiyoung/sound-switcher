@@ -500,8 +500,16 @@ namespace SoundSwitcher
             SwitchTo(t);
         }
 
-        /// <summary>Saves settings from the window; returns keys whose hotkey could not be registered.</summary>
-        public List<string> Apply(Dictionary<string, Hotkey> hotkeys, Hotkey cycle, Hotkey g6Toggle, Hotkey mute, Hotkey eqToggle, Hotkey eqCycle, bool startup, bool notify)
+        /// <summary>Releases hotkeys suspended by a capture box when its window closes.</summary>
+        public void ResetHotkeySuspend()
+        {
+            if (suspendCount > 0) { suspendCount = 0; RegisterHotkeys(); }
+        }
+
+        public void SetNotify(bool on) { Settings.Notify = on; Settings.Save(); }
+
+        /// <summary>Saves the hotkeys from the hotkey window; returns keys that could not be registered.</summary>
+        public List<string> ApplyHotkeys(Dictionary<string, Hotkey> hotkeys, Hotkey cycle, Hotkey g6Toggle, Hotkey mute, Hotkey eqToggle, Hotkey eqCycle)
         {
             foreach (KeyValuePair<string, Hotkey> kv in hotkeys)
             {
@@ -523,10 +531,10 @@ namespace SoundSwitcher
             Settings.Mute = mute;
             Settings.EqToggle = eqToggle;
             Settings.EqCycle = eqCycle;
-            Settings.Notify = notify;
             Settings.Save();
-            try { Settings.SetStartup(startup, root); } catch (Exception ex) { Log(ex); }
-            return RegisterHotkeys();
+            List<string> failed = RegisterHotkeys();
+            if (form != null && !form.IsDisposed) form.OnTargetsChanged();
+            return failed;
         }
 
         // ---------- tray / windows ----------
@@ -536,11 +544,7 @@ namespace SoundSwitcher
             if (form == null || form.IsDisposed)
             {
                 form = new MainForm(this);
-                form.FormClosed += delegate
-                {
-                    form = null;
-                    if (suspendCount > 0) { suspendCount = 0; RegisterHotkeys(); }
-                };
+                form.FormClosed += delegate { form = null; ResetHotkeySuspend(); };
             }
             form.Show();
             // If the process was started hidden, Windows turns the first ShowWindow into SW_HIDE: show again.

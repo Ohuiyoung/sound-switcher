@@ -37,7 +37,7 @@ Sound BlasterX G6는 목록에 한 줄로 나오고, 헤드셋(전면)과 스피
 | EQ 단축키 | EQ 켜기/끄기, 지금 장치의 프리셋 차례로 바꾸기. 기본값은 없으니 설정 창에서 지정합니다. |
 | Fn·미디어 키 | F13~F24, 볼륨, 재생, 계산기 같은 키는 Ctrl/Alt 없이 단독으로 지정할 수 있습니다. |
 
-단축키 칸을 클릭한 뒤 원하는 조합을 누르면 지정됩니다. Backspace나 Delete를 누르면 지워지고, Esc를 누르면 취소됩니다.
+단축키는 설정 창의 **단축키 > 설정**을 눌러 여는 창에서 정합니다. 칸을 클릭한 뒤 원하는 조합을 누르면 지정됩니다. Backspace나 Delete를 누르면 지워지고, Esc를 누르면 취소됩니다.
 빨간색으로 표시된 단축키는 다른 프로그램이 이미 쓰고 있어서 등록하지 못한 것입니다.
 
 ## 이퀄라이저 준비 (한 번만)
@@ -61,7 +61,7 @@ Sound Switcher는 Equalizer APO의 `config\SoundSwitcher.txt`를 만들고, `con
 - `src\G6.cs`: G6 전면/후면 전환 HID 명령을 보냅니다. 명령 형식은 [soundblaster-x-g6-cli](https://github.com/nils-skowasch/soundblaster-x-g6-cli)를 따릅니다.
 - `src\App.cs`: 트레이, 단축키, 전환 로직을 담당합니다.
 - `src\Eq.cs`: EQ 프리셋과 Equalizer APO 설정 파일을 담당합니다.
-- `src\MainForm.cs`, `src\EqForm.cs`, `src\DeviceEditor.cs`, `src\Controls.cs`, `src\Osd.cs`: 화면을 담당합니다. 디자인은 `design\`에 있는 ChatGPT 시안을 따릅니다.
+- `src\MainForm.cs`, `src\HotkeyForm.cs`, `src\EqForm.cs`, `src\Dialog.cs`, `src\DeviceEditor.cs`, `src\Controls.cs`, `src\Osd.cs`: 화면을 담당합니다. 디자인은 `design\`에 있는 ChatGPT 시안을 따릅니다.
 - `tools\IconPrep.cs`: ChatGPT로 만든 아이콘의 배경을 투명하게 하고, 잘라서 `assets\`에 저장합니다.
 
 설정 파일은 `%APPDATA%\SoundSwitcher\settings.txt`이고, 오류가 나면 같은 폴더의 `error.log`에 기록됩니다.

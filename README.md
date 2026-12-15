@@ -6,6 +6,7 @@ Sound BlasterX G6는 목록에 한 줄로 나오고, 헤드셋(전면)과 스피
 ## 설치 / 제거
 
 - **설치**: `Install.cmd`를 더블클릭합니다. 관리자 권한은 필요 없습니다.
+  - 설치 중에 이퀄라이저도 쓸지 묻습니다. '예'를 누르면 Equalizer APO 공식 설치 파일을 받아 설치 창을 엽니다(이때만 관리자 권한과 재부팅이 필요합니다).
   - 설치 위치는 `%LOCALAPPDATA%\Programs\SoundSwitcher`입니다.
   - 시작 메뉴 바로가기와 Windows 시작 시 자동 실행이 등록됩니다.
   - **설정 > 앱 > 설치된 앱** 목록에 나타납니다.
@@ -32,7 +33,7 @@ Sound BlasterX G6는 목록에 한 줄로 나오고, 헤드셋(전면)과 스피
 | G6 출력 단자 | G6가 사용 중이면 카드가 펼쳐지고, 그 안에서 헤드셋(전면)이나 스피커(후면)를 고릅니다. |
 | 마지막 단자 기억 | G6로 전환하거나, 앱이 시작되거나, G6를 다시 연결하면 마지막으로 고른 단자가 적용됩니다. |
 | 장치 편집 | 목록에 보일 장치를 고르고 순서(순환 순서)를 정합니다. 연결이 끊긴 장치는 삭제할 수 있습니다. |
-| 이퀄라이저 | 장치마다(G6는 헤드셋과 스피커 따로) 프리셋이나 10밴드 EQ를 정합니다. 출력을 바꾸면 그 장치의 EQ가 자동으로 적용됩니다. [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)가 필요합니다. |
+| 이퀄라이저 (선택) | 설치할 때 쓸지 고릅니다. Equalizer APO가 설치되어 있을 때만 EQ 메뉴가 나타납니다. 장치마다(G6는 헤드셋과 스피커 따로) 프리셋이나 10밴드 EQ를 정합니다. 출력을 바꾸면 그 장치의 EQ가 자동으로 적용됩니다. [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)가 필요합니다. |
 | EQ 단축키 | EQ 켜기/끄기, 지금 장치의 프리셋 차례로 바꾸기. 기본값은 없으니 설정 창에서 지정합니다. |
 | Fn·미디어 키 | F13~F24, 볼륨, 재생, 계산기 같은 키는 Ctrl/Alt 없이 단독으로 지정할 수 있습니다. |
 
@@ -42,13 +43,13 @@ Sound BlasterX G6는 목록에 한 줄로 나오고, 헤드셋(전면)과 스피
 ## 이퀄라이저 준비 (한 번만)
 
 1. [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)를 설치합니다. 관리자 권한이 필요합니다.
-2. 설치 마지막에 나오는 **Configurator**에서 EQ를 쓸 출력 장치(G6, 스피커 등)를 체크합니다.
+2. 설치 마지막에 나오는 **장치 선택 창(Device Selector)**에서 EQ를 쓸 출력 장치(G6, 스피커 등)를 체크합니다.
 3. 재부팅합니다.
 4. Sound Switcher의 **이퀄라이저** 창에서 프리셋을 고르거나 슬라이더를 움직이면 바로 들립니다. **저장**을 눌러야 유지됩니다.
 
 Sound Switcher는 Equalizer APO의 `config\SoundSwitcher.txt`를 만들고, `config.txt`가 그 파일만 불러오게 바꿉니다.
 원래 `config.txt`는 `config.before-soundswitcher.txt`로 남겨 둡니다.
-나중에 장치를 새로 꽂았다면 Configurator에서 그 장치를 체크하고 재부팅해야 EQ가 걸립니다.
+나중에 장치를 새로 꽂았다면 이퀄라이저 창의 **장치 선택 열기**로 그 장치를 체크하고 재부팅해야 EQ가 걸립니다.
 
 ## 구조
 

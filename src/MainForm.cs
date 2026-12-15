@@ -90,7 +90,7 @@ namespace SoundSwitcher
         {
             List<string> k = new List<string>();
             foreach (Target t in app.Targets) k.Add(t.Key);
-            return string.Join("|", k.ToArray()) + "#" + (app.CurrentKey == Target.G6Key) + "#" + app.G6Known;
+            return string.Join("|", k.ToArray()) + "#" + (app.CurrentKey == Target.G6Key) + "#" + app.G6Known + "#" + EqApo.Installed;
         }
 
         void BuildAll()
@@ -170,7 +170,11 @@ namespace SoundSwitcher
             Controls.Add(panel);
             y += panel.Height + S(22);
 
-            // ---- Equalizer ----
+            // ---- Equalizer (only with Equalizer APO installed) ----
+            eqCard = null; eqToggleBox = null; eqCycleBox = null;
+            bool eqAvailable = EqApo.Installed;
+            if (eqAvailable)
+            {
             sections.Add(new KeyValuePair<string, int>("이퀄라이저", y)); y += S(38);
             eqCard = new Card { IconName = "eq", TitleText = "이퀄라이저", SubText = EqSummary(), Bounds = new Rectangle(pad, y, inner, S(62)) };
             FlatButton openEq = new FlatButton { Text = "열기", Bounds = new Rectangle(inner - S(16) - S(84), (S(62) - S(36)) / 2, S(84), S(36)) };
@@ -179,6 +183,7 @@ namespace SoundSwitcher
             eqCard.Controls.Add(openEq);
             Controls.Add(eqCard);
             y += S(62) + S(22);
+            }
 
             // ---- Hotkeys ----
             sections.Add(new KeyValuePair<string, int>("단축키", y)); y += S(38);
@@ -195,12 +200,15 @@ namespace SoundSwitcher
             muteBox = AddHotkeyCard("mute", "음소거 켜기/끄기", "지금 쓰는 출력 장치", editMute, App.MuteKey, pad, y, inner);
             muteBox.ValueChanged += delegate { editMute = muteBox.Value; };
             y += S(62) + S(8);
+            if (eqAvailable)
+            {
             eqToggleBox = AddHotkeyCard("eq", "이퀄라이저 켜기/끄기", "모든 장치의 EQ를 한 번에", editEqToggle, App.EqToggleKey, pad, y, inner);
             eqToggleBox.ValueChanged += delegate { editEqToggle = eqToggleBox.Value; };
             y += S(62) + S(8);
             eqCycleBox = AddHotkeyCard("eq", "EQ 프리셋 바꾸기", "지금 쓰는 장치의 프리셋을 차례로", editEqCycle, App.EqCycleKey, pad, y, inner);
             eqCycleBox.ValueChanged += delegate { editEqCycle = eqCycleBox.Value; };
             y += S(62) + S(8);
+            }
             y += S(14);
 
             // ---- General ----
@@ -279,8 +287,8 @@ namespace SoundSwitcher
             all.Add(cycleBox);
             if (g6ToggleBox != null) all.Add(g6ToggleBox);
             all.Add(muteBox);
-            all.Add(eqToggleBox);
-            all.Add(eqCycleBox);
+            if (eqToggleBox != null) all.Add(eqToggleBox);
+            if (eqCycleBox != null) all.Add(eqCycleBox);
             foreach (HotkeyBox b in all) b.Error = false;
 
             bool dup = false;
@@ -292,7 +300,8 @@ namespace SoundSwitcher
 
             Dictionary<string, Hotkey> visible = new Dictionary<string, Hotkey>();
             foreach (KeyValuePair<string, HotkeyBox> kv in boxes) visible[kv.Key] = kv.Value.Value;
-            List<string> failed = app.Apply(visible, cycleBox.Value, g6ToggleBox != null ? g6ToggleBox.Value : editG6Toggle, muteBox.Value, eqToggleBox.Value, eqCycleBox.Value, startupOn, notifyOn);
+            List<string> failed = app.Apply(visible, cycleBox.Value, g6ToggleBox != null ? g6ToggleBox.Value : editG6Toggle, muteBox.Value,
+                eqToggleBox != null ? eqToggleBox.Value : editEqToggle, eqCycleBox != null ? eqCycleBox.Value : editEqCycle, startupOn, notifyOn);
             if (failed.Count == 0) { SetStatus("저장했습니다.", Theme.Accent); return; }
             foreach (string k in failed)
             {
@@ -300,8 +309,8 @@ namespace SoundSwitcher
                 if (k == App.CycleKey) cycleBox.Error = true;
                 else if (k == App.G6ToggleKey) { if (g6ToggleBox != null) g6ToggleBox.Error = true; }
                 else if (k == App.MuteKey) muteBox.Error = true;
-                else if (k == App.EqToggleKey) eqToggleBox.Error = true;
-                else if (k == App.EqCycleKey) eqCycleBox.Error = true;
+                else if (k == App.EqToggleKey) { if (eqToggleBox != null) eqToggleBox.Error = true; }
+                else if (k == App.EqCycleKey) { if (eqCycleBox != null) eqCycleBox.Error = true; }
                 else if (boxes.TryGetValue(k, out b)) b.Error = true;
             }
             foreach (HotkeyBox b in all) b.Invalidate();

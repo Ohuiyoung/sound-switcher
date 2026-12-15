@@ -190,7 +190,7 @@ namespace SoundSwitcher
             Shell.SetWindowIdentity(Handle, Settings.LaunchCommand(app.Root, false), System.IO.Path.Combine(app.Root, @"assets\app.ico"));
         }
         protected override void OnShown(EventArgs e) { base.OnShown(e); ActiveControl = null; }
-        protected override void OnActivated(EventArgs e) { base.OnActivated(e); UpdateNotice(); }   // e.g. back from the Configurator
+        protected override void OnActivated(EventArgs e) { base.OnActivated(e); UpdateNotice(); }   // e.g. back from the device selector
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == Keys.Escape) { Close(); return true; }
@@ -449,7 +449,7 @@ namespace SoundSwitcher
             else if (app.EqError != null)
                 SetNotice(app.EqError, Theme.Error, null, null);
             else if (tab != null && !EqApo.EnabledFor(tab.DeviceId))
-                SetNotice("이 장치에는 Equalizer APO가 연결되어 있지 않습니다. Configurator에서 체크한 뒤 재부팅하세요.", Theme.Error, "Configurator 열기",
+                SetNotice("이 장치에는 Equalizer APO가 연결되어 있지 않습니다. 장치 선택 창에서 체크한 뒤 재부팅하세요.", Theme.Error, "장치 선택 열기",
                     delegate { EqApo.OpenConfigurator(); });
             else SetNotice("", Theme.SubText, null, null);
         }

@@ -469,9 +469,10 @@ namespace SoundSwitcher
                 failed.Add(G6ToggleKey);
             if (Settings.Mute != null && !Native.RegisterHotKey(hotkeyWindow.Handle, MuteId, Settings.Mute.Mods | Native.MOD_NOREPEAT, Settings.Mute.Vk))
                 failed.Add(MuteKey);
-            if (Settings.EqToggle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqToggleId, Settings.EqToggle.Mods | Native.MOD_NOREPEAT, Settings.EqToggle.Vk))
+            bool eq = EqApo.Installed;
+            if (eq && Settings.EqToggle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqToggleId, Settings.EqToggle.Mods | Native.MOD_NOREPEAT, Settings.EqToggle.Vk))
                 failed.Add(EqToggleKey);
-            if (Settings.EqCycle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqCycleId, Settings.EqCycle.Mods | Native.MOD_NOREPEAT, Settings.EqCycle.Vk))
+            if (eq && Settings.EqCycle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqCycleId, Settings.EqCycle.Mods | Native.MOD_NOREPEAT, Settings.EqCycle.Vk))
                 failed.Add(EqCycleKey);
             FailedKeys = failed;
             Trace("RegisterHotkeys: " + hotkeyIds.Count + " ok, failed [" + string.Join(", ", failed.ToArray()) + "]");
@@ -585,8 +586,11 @@ namespace SoundSwitcher
             menu.Items.Add(MenuItem("음소거", "mute", Muted, Settings.Mute, delegate { ToggleMute(); }));
             Target curT = Find(CurrentKey ?? "");
             string eqText = "이퀄라이저" + (Settings.EqOn && curT != null ? " · " + Eq.PresetName(EqOf(EqKey(curT)).Preset) : (Settings.EqOn ? "" : " (꺼짐)"));
-            menu.Items.Add(MenuItem(eqText, "eq", Settings.EqOn && EqApo.Installed, Settings.EqToggle, delegate { ToggleEq(); }));
-            menu.Items.Add(new ToolStripMenuItem("이퀄라이저 설정", null, delegate { ShowEq(); }));
+            if (EqApo.Installed)
+            {
+                menu.Items.Add(MenuItem(eqText, "eq", Settings.EqOn, Settings.EqToggle, delegate { ToggleEq(); }));
+                menu.Items.Add(new ToolStripMenuItem("이퀄라이저 설정", null, delegate { ShowEq(); }));
+            }
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("설정 열기", null, delegate { ShowSettings(); }));
             menu.Items.Add(new ToolStripMenuItem("종료", null, delegate { Quit(); }));

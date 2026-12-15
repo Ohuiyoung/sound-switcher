@@ -142,7 +142,13 @@ namespace SoundSwitcher
 
         public static string ConfiguratorPath
         {
-            get { string ip = InstallPath; return ip == null ? null : Path.Combine(ip, "Configurator.exe"); }
+            get
+            {
+                string ip = InstallPath;
+                if (ip == null) return null;
+                string p = Path.Combine(ip, "DeviceSelector.exe");          // 1.4 and later
+                return File.Exists(p) ? p : Path.Combine(ip, "Configurator.exe");
+            }
         }
 
         /// <summary>"{0.0.0.00000000}.{guid}" -> "{guid}"</summary>
@@ -152,7 +158,7 @@ namespace SoundSwitcher
             return i >= 0 ? deviceId.Substring(i) : deviceId;
         }
 
-        /// <summary>Whether Equalizer APO was installed on this endpoint with its Configurator.</summary>
+        /// <summary>Whether Equalizer APO was installed on this endpoint with its device selector.</summary>
         public static bool EnabledFor(string deviceId)
         {
             if (!Installed || deviceId == null) return false;
@@ -247,7 +253,7 @@ namespace SoundSwitcher
             catch (Exception ex) { App.Log(ex); return false; }
         }
 
-        /// <summary>Opens Equalizer APO's Configurator (it asks for admin rights itself).</summary>
+        /// <summary>Opens Equalizer APO's device selector (needs admin rights).</summary>
         public static void OpenConfigurator()
         {
             string p = ConfiguratorPath;

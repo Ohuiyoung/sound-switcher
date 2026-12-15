@@ -201,9 +201,10 @@ namespace SoundSwitcher
         {
             if (dirty && e.CloseReason == CloseReason.UserClosing)
             {
-                DialogResult r = MessageBox.Show(this, "바꾼 이퀄라이저 설정을 저장할까요?", "이퀄라이저", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-                if (r == DialogResult.Cancel) { e.Cancel = true; return; }
-                if (r == DialogResult.Yes) Save();
+                int r = DarkDialog.Ask(this, "이퀄라이저", "바꾼 설정을 저장할까요?", "저장하지 않으면 이퀄라이저가 이전 설정으로 돌아갑니다.",
+                    "eq", false, new[] { "저장", "저장 안 함", "취소" }, 0, 2);
+                if (r == 2) { e.Cancel = true; return; }
+                if (r == 0) Save();
             }
             previewTimer.Stop();
             base.OnFormClosing(e);

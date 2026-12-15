@@ -1,0 +1,3 @@
+# build output (installer zip is attached to releases instead)
+dist/
+*.log

@@ -15,6 +15,22 @@ Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'Sound Switcher.lnk') -ErrorAction SilentlyContinue
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoundSwitcher' -Recurse -ErrorAction SilentlyContinue
 
+# Equalizer APO 설정을 Sound Switcher 이전 상태로 되돌림
+try {
+    $eqKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('SOFTWARE\EqualizerAPO')
+    $eqCfg = if ($eqKey) { $eqKey.GetValue('ConfigPath') }
+    if (-not $eqCfg -and $eqKey) { $eqCfg = Join-Path $eqKey.GetValue('InstallPath') 'config' }
+    if ($eqCfg -and (Test-Path $eqCfg)) {
+        $backup = Join-Path $eqCfg 'config.before-soundswitcher.txt'
+        $cfg = Join-Path $eqCfg 'config.txt'
+        if ((Test-Path $cfg) -and (Select-String -Path $cfg -Pattern '^\s*Include:\s*SoundSwitcher\.txt' -Quiet)) {
+            if (Test-Path $backup) { Copy-Item $backup $cfg -Force; Remove-Item $backup -ErrorAction SilentlyContinue }
+            else { Set-Content $cfg '' }
+        }
+        Remove-Item (Join-Path $eqCfg 'SoundSwitcher.txt') -ErrorAction SilentlyContinue
+    }
+} catch { }
+
 # 설정(단축키, 장치 목록)은 물어보고 삭제
 $settings = Join-Path $env:APPDATA 'SoundSwitcher'
 if (-not $Quiet -and (Test-Path $settings)) {

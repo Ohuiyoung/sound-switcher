@@ -11,7 +11,7 @@ $dst = Join-Path $env:LOCALAPPDATA 'Programs\SoundSwitcher'
 $sys = [Environment]::GetFolderPath('System')
 $ps = Join-Path $sys 'WindowsPowerShell\v1.0\powershell.exe'
 $conhost = Join-Path $sys 'conhost.exe'
-$version = '1.0.0'
+$version = '1.1.0'
 
 try {
     # 1. 실행 중인 Sound Switcher 종료

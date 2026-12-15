@@ -10,14 +10,15 @@ namespace SoundSwitcher
     {
         readonly App app;
         readonly Dictionary<string, Hotkey> edits = new Dictionary<string, Hotkey>();
-        Hotkey editCycle, editG6Toggle, editMute;
+        Hotkey editCycle, editG6Toggle, editMute, editEqToggle, editEqCycle;
         bool startupOn, notifyOn;
 
         readonly Dictionary<string, Card> cards = new Dictionary<string, Card>();
         readonly Dictionary<string, HotkeyBox> boxes = new Dictionary<string, HotkeyBox>();
         readonly List<KeyValuePair<string, int>> sections = new List<KeyValuePair<string, int>>();
         string layoutSignature = "";
-        HotkeyBox cycleBox, g6ToggleBox, muteBox;
+        HotkeyBox cycleBox, g6ToggleBox, muteBox, eqToggleBox, eqCycleBox;
+        Card eqCard;
         Segmented g6Segment;
         FlatButton saveBtn;
         int headerY, statusY;
@@ -44,6 +45,8 @@ namespace SoundSwitcher
             editCycle = app.Settings.Cycle;
             editG6Toggle = app.Settings.G6Toggle;
             editMute = app.Settings.Mute;
+            editEqToggle = app.Settings.EqToggle;
+            editEqCycle = app.Settings.EqCycle;
             startupOn = Settings.GetStartup();
             notifyOn = app.Settings.Notify;
             BuildAll();
@@ -78,6 +81,7 @@ namespace SoundSwitcher
                 c.Invalidate();
             }
             if (g6Segment != null) g6Segment.Selected = app.G6HeadphonesMode ? 0 : 1;
+            if (eqCard != null) { eqCard.SubText = EqSummary(); eqCard.Active = app.Settings.EqOn && EqApo.Installed; eqCard.Invalidate(); }
             Invalidate(new Rectangle(0, headerY, ClientSize.Width, S(72)));
         }
 
@@ -166,6 +170,16 @@ namespace SoundSwitcher
             Controls.Add(panel);
             y += panel.Height + S(22);
 
+            // ---- Equalizer ----
+            sections.Add(new KeyValuePair<string, int>("이퀄라이저", y)); y += S(38);
+            eqCard = new Card { IconName = "eq", TitleText = "이퀄라이저", SubText = EqSummary(), Bounds = new Rectangle(pad, y, inner, S(62)) };
+            FlatButton openEq = new FlatButton { Text = "열기", Bounds = new Rectangle(inner - S(16) - S(84), (S(62) - S(36)) / 2, S(84), S(36)) };
+            openEq.Click += delegate { app.ShowEq(); };
+            eqCard.TextRight = openEq.Left;
+            eqCard.Controls.Add(openEq);
+            Controls.Add(eqCard);
+            y += S(62) + S(22);
+
             // ---- Hotkeys ----
             sections.Add(new KeyValuePair<string, int>("단축키", y)); y += S(38);
             cycleBox = AddHotkeyCard("cycle", "다음 장치로 전환", "위 목록 순서대로 돌아가며 전환", editCycle, App.CycleKey, pad, y, inner);
@@ -180,6 +194,12 @@ namespace SoundSwitcher
             }
             muteBox = AddHotkeyCard("mute", "음소거 켜기/끄기", "지금 쓰는 출력 장치", editMute, App.MuteKey, pad, y, inner);
             muteBox.ValueChanged += delegate { editMute = muteBox.Value; };
+            y += S(62) + S(8);
+            eqToggleBox = AddHotkeyCard("eq", "이퀄라이저 켜기/끄기", "모든 장치의 EQ를 한 번에", editEqToggle, App.EqToggleKey, pad, y, inner);
+            eqToggleBox.ValueChanged += delegate { editEqToggle = eqToggleBox.Value; };
+            y += S(62) + S(8);
+            eqCycleBox = AddHotkeyCard("eq", "EQ 프리셋 바꾸기", "지금 쓰는 장치의 프리셋을 차례로", editEqCycle, App.EqCycleKey, pad, y, inner);
+            eqCycleBox.ValueChanged += delegate { editEqCycle = eqCycleBox.Value; };
             y += S(62) + S(8);
             y += S(14);
 
@@ -201,6 +221,14 @@ namespace SoundSwitcher
             { status = "빨간 단축키는 다른 프로그램이 이미 쓰고 있어 등록하지 못했습니다."; statusColor = Theme.Error; }
             ResumeLayout();
             Invalidate();
+        }
+
+        string EqSummary()
+        {
+            if (!EqApo.Installed) return "Equalizer APO 설치가 필요합니다";
+            if (!app.Settings.EqOn) return "꺼짐";
+            Target cur = app.Find(app.CurrentKey ?? "");
+            return cur == null ? "켜짐" : "지금 장치: " + Eq.PresetName(app.EqOf(app.EqKey(cur)).Preset);
         }
 
         HotkeyBox AddHotkeyCard(string icon, string title, string sub, Hotkey value, string failKey, int x, int y, int w)
@@ -251,6 +279,8 @@ namespace SoundSwitcher
             all.Add(cycleBox);
             if (g6ToggleBox != null) all.Add(g6ToggleBox);
             all.Add(muteBox);
+            all.Add(eqToggleBox);
+            all.Add(eqCycleBox);
             foreach (HotkeyBox b in all) b.Error = false;
 
             bool dup = false;
@@ -262,7 +292,7 @@ namespace SoundSwitcher
 
             Dictionary<string, Hotkey> visible = new Dictionary<string, Hotkey>();
             foreach (KeyValuePair<string, HotkeyBox> kv in boxes) visible[kv.Key] = kv.Value.Value;
-            List<string> failed = app.Apply(visible, cycleBox.Value, g6ToggleBox != null ? g6ToggleBox.Value : editG6Toggle, muteBox.Value, startupOn, notifyOn);
+            List<string> failed = app.Apply(visible, cycleBox.Value, g6ToggleBox != null ? g6ToggleBox.Value : editG6Toggle, muteBox.Value, eqToggleBox.Value, eqCycleBox.Value, startupOn, notifyOn);
             if (failed.Count == 0) { SetStatus("저장했습니다.", Theme.Accent); return; }
             foreach (string k in failed)
             {
@@ -270,6 +300,8 @@ namespace SoundSwitcher
                 if (k == App.CycleKey) cycleBox.Error = true;
                 else if (k == App.G6ToggleKey) { if (g6ToggleBox != null) g6ToggleBox.Error = true; }
                 else if (k == App.MuteKey) muteBox.Error = true;
+                else if (k == App.EqToggleKey) eqToggleBox.Error = true;
+                else if (k == App.EqCycleKey) eqCycleBox.Error = true;
                 else if (boxes.TryGetValue(k, out b)) b.Error = true;
             }
             foreach (HotkeyBox b in all) b.Invalidate();

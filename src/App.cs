@@ -14,7 +14,10 @@ namespace SoundSwitcher
         public const string CycleKey = "*cycle*";
         public const string G6ToggleKey = "*g6toggle*";
         public const string MuteKey = "*mute*";
-        const int CycleId = 9000, G6ToggleId = 9001, MuteId = 9002;
+        public const string EqToggleKey = "*eqtoggle*";
+        public const string EqCycleKey = "*eqcycle*";
+        const int CycleId = 9000, G6ToggleId = 9001, MuteId = 9002, EqToggleId = 9003, EqCycleId = 9004;
+        static readonly int[] FixedIds = { CycleId, G6ToggleId, MuteId, EqToggleId, EqCycleId };
 
         public static void Run(string root, bool startInTray)
         {
@@ -78,6 +81,9 @@ namespace SoundSwitcher
         readonly Osd osd = new Osd();
         readonly Dictionary<int, string> hotkeyIds = new Dictionary<int, string>();
         MainForm form;
+        EqForm eqForm;
+        public string EqError;            // last Equalizer APO write error (null = fine)
+        public bool EqAccessDenied;
         IntPtr trayIconHandle = IntPtr.Zero;
         int suspendCount;
         int refreshPending;
@@ -190,8 +196,10 @@ namespace SoundSwitcher
                 }
                 g6WasPresent = g6 != null;
 
+                if (eqForm == null || eqForm.IsDisposed) ApplyEq(null, null);
                 UpdateTray();
                 if (form != null && !form.IsDisposed) form.OnTargetsChanged();
+                if (eqForm != null && !eqForm.IsDisposed) eqForm.OnTargetsChanged();
             }
             catch (Exception ex) { Log(ex); }
         }
@@ -294,6 +302,109 @@ namespace SoundSwitcher
             SwitchTo(Targets[(idx + 1) % Targets.Count]);
         }
 
+        // ---------- equalizer ----------
+
+        /// <summary>EQ profile key of an output: the device key, or one key per G6 jack.</summary>
+        public string EqKey(Target t) { return t.IsG6 ? EqKeyG6(G6HeadphonesMode) : t.Key; }
+        public static string EqKeyG6(bool headphones) { return headphones ? "g6:headphones" : "g6:speakers"; }
+
+        public EqProfile EqOf(string key)
+        {
+            EqProfile p;
+            return Settings.Eq.TryGetValue(key, out p) ? p : new EqProfile();
+        }
+
+        /// <summary>Writes the Equalizer APO config: saved settings, or (while the EQ window is open) its preview.</summary>
+        public void ApplyEq(Dictionary<string, EqProfile> profiles, bool? on)
+        {
+            if (!EqApo.Installed) { EqError = null; EqAccessDenied = false; return; }
+            bool enabled = on ?? Settings.EqOn;
+            List<KeyValuePair<string, float[]>> outputs = new List<KeyValuePair<string, float[]>>();
+            foreach (Target t in Connected)
+            {
+                string key = EqKey(t);
+                EqProfile p;
+                if (profiles == null || !profiles.TryGetValue(key, out p)) p = EqOf(key);
+                outputs.Add(new KeyValuePair<string, float[]>(t.DeviceId, enabled ? p.Gains : null));
+            }
+            bool denied;
+            EqError = EqApo.Write(outputs, out denied);
+            EqAccessDenied = denied;
+            if (EqError != null) Trace("EQ write: " + EqError);
+        }
+
+        public void SaveEq(Dictionary<string, EqProfile> profiles, bool on)
+        {
+            foreach (KeyValuePair<string, EqProfile> kv in profiles) Settings.Eq[kv.Key] = kv.Value.Clone();
+            Settings.EqOn = on;
+            Settings.Save();
+            ApplyEq(null, null);
+            UpdateTray();
+            if (form != null && !form.IsDisposed) form.OnTargetsChanged();
+        }
+
+        bool EqReady()
+        {
+            if (!EqApo.Installed) { osd.Display("eq", "Equalizer APO가 필요합니다", "이퀄라이저 설정 창에서 설치 안내를 확인하세요.", true); return false; }
+            return true;
+        }
+
+        void ToggleEq()
+        {
+            if (!EqReady()) return;
+            Settings.EqOn = !Settings.EqOn;
+            Settings.Save();
+            ApplyEq(null, null);
+            AfterEqChange();
+            Target cur = Find(CurrentKey ?? "");
+            if (EqError != null) osd.Display("eq", "이퀄라이저를 바꾸지 못했습니다", EqError, true);
+            else if (Settings.Notify)
+                osd.Display("eq", Settings.EqOn ? "이퀄라이저 켜짐" : "이퀄라이저 꺼짐",
+                    Settings.EqOn && cur != null ? Eq.PresetName(EqOf(EqKey(cur)).Preset) + " · " + CurrentName : CurrentName, false);
+        }
+
+        /// <summary>Next preset for the current output (turns the EQ on if it was off).</summary>
+        void CycleEqPreset()
+        {
+            if (!EqReady()) return;
+            Target cur = Find(CurrentKey ?? "");
+            if (cur == null) return;
+            string key = EqKey(cur);
+            EqProfile p = EqOf(key).Clone();
+            int i = Eq.PresetIndex(p.Preset);
+            do { i = (i + 1) % Eq.PresetIds.Length; }
+            while (Eq.PresetIds[i] == "custom" && Eq.IsFlat(p.Custom));   // skip an empty custom preset
+            p.Preset = Eq.PresetIds[i];
+            Settings.Eq[key] = p;
+            Settings.EqOn = true;
+            Settings.Save();
+            ApplyEq(null, null);
+            AfterEqChange();
+            if (EqError != null) osd.Display("eq", "이퀄라이저를 바꾸지 못했습니다", EqError, true);
+            else if (Settings.Notify) osd.Display("eq", "EQ: " + Eq.PresetName(p.Preset), CurrentName, false);
+        }
+
+        void AfterEqChange()
+        {
+            UpdateTray();
+            if (form != null && !form.IsDisposed) form.OnTargetsChanged();
+            if (eqForm != null && !eqForm.IsDisposed) eqForm.ReloadFromSettings();
+        }
+
+        public void ShowEq()
+        {
+            if (eqForm == null || eqForm.IsDisposed)
+            {
+                eqForm = new EqForm(this);
+                eqForm.FormClosed += delegate { eqForm = null; ApplyEq(null, null); };
+            }
+            eqForm.Show();
+            Native.ShowWindow(eqForm.Handle, 5 /* SW_SHOW */);
+            if (eqForm.WindowState == FormWindowState.Minimized) eqForm.WindowState = FormWindowState.Normal;
+            eqForm.Activate();
+            Native.SetForegroundWindow(eqForm.Handle);
+        }
+
         // ---------- device list editing ----------
 
         public class DeviceEntry
@@ -328,7 +439,7 @@ namespace SoundSwitcher
                 if (!e.Visible) Settings.Hidden.Add(e.Key);
             }
             foreach (string key in Settings.Order)
-                if (!keep.Contains(key)) { Settings.Known.Remove(key); Settings.Hotkeys.Remove(key); }
+                if (!keep.Contains(key)) { Settings.Known.Remove(key); Settings.Hotkeys.Remove(key); Settings.Eq.Remove(key); }
             Settings.Order = keep;
             Settings.Save();
             RegisterHotkeys();
@@ -340,9 +451,7 @@ namespace SoundSwitcher
         List<string> RegisterHotkeys()
         {
             foreach (int id in hotkeyIds.Keys) Native.UnregisterHotKey(hotkeyWindow.Handle, id);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, CycleId);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, G6ToggleId);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, MuteId);
+            foreach (int id in FixedIds) Native.UnregisterHotKey(hotkeyWindow.Handle, id);
             hotkeyIds.Clear();
             if (suspendCount > 0) return FailedKeys;
             List<string> failed = new List<string>();
@@ -360,6 +469,10 @@ namespace SoundSwitcher
                 failed.Add(G6ToggleKey);
             if (Settings.Mute != null && !Native.RegisterHotKey(hotkeyWindow.Handle, MuteId, Settings.Mute.Mods | Native.MOD_NOREPEAT, Settings.Mute.Vk))
                 failed.Add(MuteKey);
+            if (Settings.EqToggle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqToggleId, Settings.EqToggle.Mods | Native.MOD_NOREPEAT, Settings.EqToggle.Vk))
+                failed.Add(EqToggleKey);
+            if (Settings.EqCycle != null && !Native.RegisterHotKey(hotkeyWindow.Handle, EqCycleId, Settings.EqCycle.Mods | Native.MOD_NOREPEAT, Settings.EqCycle.Vk))
+                failed.Add(EqCycleKey);
             FailedKeys = failed;
             Trace("RegisterHotkeys: " + hotkeyIds.Count + " ok, failed [" + string.Join(", ", failed.ToArray()) + "]");
             return failed;
@@ -377,6 +490,8 @@ namespace SoundSwitcher
             if (id == CycleId) { Cycle(); return; }
             if (id == G6ToggleId) { ToggleG6(); return; }
             if (id == MuteId) { ToggleMute(); return; }
+            if (id == EqToggleId) { ToggleEq(); return; }
+            if (id == EqCycleId) { CycleEqPreset(); return; }
             string key;
             if (!hotkeyIds.TryGetValue(id, out key)) return;
             Target t = Find(key);
@@ -385,7 +500,7 @@ namespace SoundSwitcher
         }
 
         /// <summary>Saves settings from the window; returns keys whose hotkey could not be registered.</summary>
-        public List<string> Apply(Dictionary<string, Hotkey> hotkeys, Hotkey cycle, Hotkey g6Toggle, Hotkey mute, bool startup, bool notify)
+        public List<string> Apply(Dictionary<string, Hotkey> hotkeys, Hotkey cycle, Hotkey g6Toggle, Hotkey mute, Hotkey eqToggle, Hotkey eqCycle, bool startup, bool notify)
         {
             foreach (KeyValuePair<string, Hotkey> kv in hotkeys)
             {
@@ -397,7 +512,7 @@ namespace SoundSwitcher
             foreach (KeyValuePair<string, Hotkey> kv in Settings.Hotkeys)
             {
                 if (hotkeys.ContainsKey(kv.Key)) continue;
-                bool clash = kv.Value.SameAs(cycle) || kv.Value.SameAs(g6Toggle) || kv.Value.SameAs(mute);
+                bool clash = kv.Value.SameAs(cycle) || kv.Value.SameAs(g6Toggle) || kv.Value.SameAs(mute) || kv.Value.SameAs(eqToggle) || kv.Value.SameAs(eqCycle);
                 foreach (Hotkey h in hotkeys.Values) if (kv.Value.SameAs(h)) clash = true;
                 if (clash) stale.Add(kv.Key);
             }
@@ -405,6 +520,8 @@ namespace SoundSwitcher
             Settings.Cycle = cycle;
             Settings.G6Toggle = g6Toggle;
             Settings.Mute = mute;
+            Settings.EqToggle = eqToggle;
+            Settings.EqCycle = eqCycle;
             Settings.Notify = notify;
             Settings.Save();
             try { Settings.SetStartup(startup, root); } catch (Exception ex) { Log(ex); }
@@ -466,6 +583,10 @@ namespace SoundSwitcher
             if (Targets.Count == 0) menu.Items.Add(new ToolStripMenuItem("표시할 출력 장치 없음") { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(MenuItem("음소거", "mute", Muted, Settings.Mute, delegate { ToggleMute(); }));
+            Target curT = Find(CurrentKey ?? "");
+            string eqText = "이퀄라이저" + (Settings.EqOn && curT != null ? " · " + Eq.PresetName(EqOf(EqKey(curT)).Preset) : (Settings.EqOn ? "" : " (꺼짐)"));
+            menu.Items.Add(MenuItem(eqText, "eq", Settings.EqOn && EqApo.Installed, Settings.EqToggle, delegate { ToggleEq(); }));
+            menu.Items.Add(new ToolStripMenuItem("이퀄라이저 설정", null, delegate { ShowEq(); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("설정 열기", null, delegate { ShowSettings(); }));
             menu.Items.Add(new ToolStripMenuItem("종료", null, delegate { Quit(); }));
@@ -508,13 +629,12 @@ namespace SoundSwitcher
             try { Audio.Enumerator.UnregisterEndpointNotificationCallback(notifier); } catch { }
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             foreach (int id in hotkeyIds.Keys) Native.UnregisterHotKey(hotkeyWindow.Handle, id);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, CycleId);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, G6ToggleId);
-            Native.UnregisterHotKey(hotkeyWindow.Handle, MuteId);
+            foreach (int id in FixedIds) Native.UnregisterHotKey(hotkeyWindow.Handle, id);
             if (volume != null) try { volume.UnregisterControlChangeNotify(volumeWatcher); } catch { }
             tray.Visible = false;
             tray.Dispose();
             if (form != null && !form.IsDisposed) form.Close();
+            if (eqForm != null && !eqForm.IsDisposed) eqForm.Close();
             osd.Dispose();
             hotkeyWindow.DestroyHandle();
             ExitThread();

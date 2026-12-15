@@ -121,6 +121,10 @@ namespace SoundSwitcher
         public Hotkey Cycle;
         public Hotkey G6Toggle;
         public Hotkey Mute;
+        public bool EqOn = true;
+        public Hotkey EqToggle;
+        public Hotkey EqCycle;
+        public Dictionary<string, EqProfile> Eq = new Dictionary<string, EqProfile>(); // profile key -> EQ
         public Dictionary<string, Hotkey> Hotkeys = new Dictionary<string, Hotkey>();
         public List<string> Order = new List<string>();          // device keys, user order (cycle order)
         public HashSet<string> Hidden = new HashSet<string>();    // keys not shown in the list
@@ -148,6 +152,10 @@ namespace SoundSwitcher
                 else if (k == "cycle") s.Cycle = Hotkey.Parse(v);
                 else if (k == "g6toggle") s.G6Toggle = Hotkey.Parse(v);
                 else if (k == "mute") { s.Mute = Hotkey.Parse(v); sawMute = true; }
+                else if (k == "eqon") s.EqOn = v != "0";
+                else if (k == "eqtoggle") s.EqToggle = Hotkey.Parse(v);
+                else if (k == "eqcycle") s.EqCycle = Hotkey.Parse(v);
+                else if (k.StartsWith("eq.")) s.Eq[k.Substring(3)] = EqProfile.Parse(v);
                 else if (k == "order") s.Order = Split(v);
                 else if (k == "hidden") s.Hidden = new HashSet<string>(Split(v));
                 else if (k.StartsWith("known."))
@@ -185,10 +193,15 @@ namespace SoundSwitcher
             sb.AppendLine("cycle=" + (Cycle == null ? "" : Cycle.Serialize()));
             sb.AppendLine("g6toggle=" + (G6Toggle == null ? "" : G6Toggle.Serialize()));
             sb.AppendLine("mute=" + (Mute == null ? "" : Mute.Serialize()));
+            sb.AppendLine("eqon=" + (EqOn ? "1" : "0"));
+            sb.AppendLine("eqtoggle=" + (EqToggle == null ? "" : EqToggle.Serialize()));
+            sb.AppendLine("eqcycle=" + (EqCycle == null ? "" : EqCycle.Serialize()));
             sb.AppendLine("order=" + string.Join("|", Order.ToArray()));
             sb.AppendLine("hidden=" + string.Join("|", new List<string>(Hidden).ToArray()));
             foreach (KeyValuePair<string, string[]> kv in Known)
                 sb.AppendLine("known." + kv.Key + "=" + string.Join("|", Array.ConvertAll(kv.Value, x => (x ?? "").Replace("|", "/"))));
+            foreach (KeyValuePair<string, EqProfile> kv in Eq)
+                sb.AppendLine("eq." + kv.Key + "=" + kv.Value.Serialize());
             foreach (KeyValuePair<string, Hotkey> kv in Hotkeys)
                 if (kv.Value != null) sb.AppendLine("hotkey." + kv.Key + "=" + kv.Value.Serialize());
             File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
